@@ -6,11 +6,54 @@
   <title>Butterfly</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #04060d; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #0c1021 0%, #04050c 68%, #010205 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
     canvas { display: block; }
+    .hud {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      gap: 8px;
+      z-index: 10;
+      opacity: 0.45;
+      transition: opacity 0.3s ease;
+    }
+    .hud:hover { opacity: 1; }
+    .hud button {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .hud button:hover {
+      border-color: rgba(255, 255, 255, 0.45);
+      transform: translateY(-1px);
+    }
+    .hud button.active {
+      border-color: rgba(251, 191, 36, 0.75);
+      color: #fff;
+    }
   </style>
 </head>
 <body>
+  <div class="hud">
+    <button data-theme="ember" class="active">Ember</button>
+    <button data-theme="morpho">Morpho</button>
+    <button data-theme="astral">Astral</button>
+  </div>
+
   <script type="importmap">
     {
       "imports": {
@@ -19,279 +62,515 @@
       }
     }
   </script>
+
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+    const THEMES = {
+      ember: {
+        core: new THREE.Color(0xff5400),
+        mid: new THREE.Color(0xffbd00),
+        edge: new THREE.Color(0xff0054),
+        vein: new THREE.Color(0xfff3b0),
+        particle: new THREE.Color(0xff9e00),
+        trail: new THREE.Color(0xff6d00),
+      },
+      morpho: {
+        core: new THREE.Color(0x00bbf9),
+        mid: new THREE.Color(0x00f5d4),
+        edge: new THREE.Color(0x7b2cbf),
+        vein: new THREE.Color(0xe0fbfc),
+        particle: new THREE.Color(0x38bdf8),
+        trail: new THREE.Color(0x00f5d4),
+      },
+      astral: {
+        core: new THREE.Color(0x9d4edd),
+        mid: new THREE.Color(0xf72585),
+        edge: new THREE.Color(0x4cc9f0),
+        vein: new THREE.Color(0xf8edeb),
+        particle: new THREE.Color(0xe0aaff),
+        trail: new THREE.Color(0xf72585),
+      },
+    };
+
+    let activeTheme = THEMES.ember;
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x04060d, 0.035);
+    scene.fog = new THREE.FogExp2(0x03040a, 0.032);
 
-    const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
-    camera.position.set(0, 2.2, 6.2);
+    const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(0.4, 2.3, 6.4);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(innerWidth, innerHeight);
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+    renderer.toneMappingExposure = 1.15;
     document.body.appendChild(renderer.domElement);
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(innerWidth, innerHeight),
+      1.15,
+      0.65,
+      0.18
+    );
+    composer.addPass(bloomPass);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
-    controls.minDistance = 2.5;
-    controls.maxDistance = 14;
+    controls.minDistance = 2.4;
+    controls.maxDistance = 14.0;
 
-    const ambientLight = new THREE.AmbientLight(0x1b2b4b, 1.4);
-    scene.add(ambientLight);
+    function createSculptedWingGeometry(isForewing, side) {
+      const radialSegs = 44;
+      const chordSegs = 34;
+      const positions = [];
+      const uvs = [];
+      const wingData = [];
+      const indices = [];
 
-    const keyLight = new THREE.PointLight(0x4deeea, 16, 20);
-    keyLight.position.set(2, 4, 3);
-    scene.add(keyLight);
+      for (let i = 0; i <= radialSegs; i++) {
+        const u = i / radialSegs;
+        for (let j = 0; j <= chordSegs; j++) {
+          const v = j / chordSegs;
 
-    const rimLight = new THREE.PointLight(0xb537f2, 14, 20);
-    rimLight.position.set(-3, -2, -3);
-    scene.add(rimLight);
+          let x = 0;
+          let z = 0;
 
-    function createWingTexture(isForewing) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = 512;
-      const ctx = canvas.getContext('2d');
+          if (isForewing) {
+            const span = 2.65 * Math.pow(u, 0.92);
+            const leadingSweep = Math.sin(u * Math.PI * 0.62) * 1.15 + u * 0.42;
+            const trailingSweep = -Math.sin(u * Math.PI * 0.88) * 0.82 - (1.0 - u) * 0.25;
+            const scallop = Math.sin(v * Math.PI * 7.0) * 0.035 * Math.pow(u, 2.2);
+            x = span + scallop;
+            z = THREE.MathUtils.lerp(leadingSweep, trailingSweep, v);
+          } else {
+            const span = 1.95 * Math.pow(u, 0.9);
+            const leadingSweep = -0.08 - u * 0.25;
+            const tailLobe = Math.exp(-Math.pow((v - 0.78) * 5.2, 2.0)) * 0.45 * Math.pow(u, 1.6);
+            const trailingSweep = -0.65 - Math.sin(u * Math.PI * 0.82) * 1.18 - tailLobe;
+            const scallop = Math.sin(v * Math.PI * 6.0) * 0.03 * Math.pow(u, 2.0);
+            x = span + scallop;
+            z = THREE.MathUtils.lerp(leadingSweep, trailingSweep, v);
+          }
 
-      ctx.clearRect(0, 0, 512, 512);
-
-      const grad = ctx.createRadialGradient(80, 260, 20, 260, 250, 380);
-      grad.addColorStop(0, '#00f5d4');
-      grad.addColorStop(0.45, '#00bbf9');
-      grad.addColorStop(0.8, '#7b2cbf');
-      grad.addColorStop(1, '#10002b');
-
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      if (isForewing) {
-        ctx.moveTo(20, 290);
-        ctx.bezierCurveTo(60, 80, 320, 20, 485, 115);
-        ctx.bezierCurveTo(500, 220, 390, 320, 20, 325);
-      } else {
-        ctx.moveTo(20, 265);
-        ctx.bezierCurveTo(220, 255, 420, 290, 405, 405);
-        ctx.bezierCurveTo(360, 495, 140, 485, 20, 305);
-      }
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(10, 12, 28, 0.85)';
-      ctx.stroke();
-
-      ctx.lineWidth = 2.2;
-      ctx.strokeStyle = 'rgba(180, 255, 250, 0.55)';
-      for (let i = 0; i < 7; i++) {
-        ctx.beginPath();
-        ctx.moveTo(25, isForewing ? 305 : 285);
-        const endX = isForewing ? 430 - i * 32 : 365 - i * 35;
-        const endY = isForewing ? 115 + i * 28 : 310 + i * 24;
-        ctx.quadraticCurveTo(200, (isForewing ? 210 : 310) + i * 10, endX, endY);
-        ctx.stroke();
+          const archY = Math.sin(u * Math.PI) * 0.06 - Math.pow(v - 0.4, 2.0) * 0.08 * u;
+          positions.push(x * side, archY, z);
+          uvs.push(u, v);
+          wingData.push(u, v, isForewing ? 1.0 : 0.0, side);
+        }
       }
 
-      for (let i = 0; i < 14; i++) {
-        const t = i / 13;
-        const x = isForewing ? 455 - t * 140 : 380 - t * 180;
-        const y = isForewing ? 125 + t * 165 : 395 + Math.sin(t * Math.PI) * 55;
-        ctx.fillStyle = 'rgba(224, 251, 252, 0.9)';
-        ctx.beginPath();
-        ctx.arc(x, y, 4.2, 0, Math.PI * 2);
-        ctx.fill();
+      const row = chordSegs + 1;
+      for (let i = 0; i < radialSegs; i++) {
+        for (let j = 0; j < chordSegs; j++) {
+          const a = i * row + j;
+          const b = (i + 1) * row + j;
+          const c = (i + 1) * row + (j + 1);
+          const d = i * row + (j + 1);
+          if (side > 0) {
+            indices.push(a, b, d, b, c, d);
+          } else {
+            indices.push(a, d, b, b, d, c);
+          }
+        }
       }
 
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    }
-
-    const foreTex = createWingTexture(true);
-    const hindTex = createWingTexture(false);
-
-    function buildWingGeometry(width, height, segX, segY) {
-      const geo = new THREE.PlaneGeometry(width, height, segX, segY);
-      geo.translate(width * 0.5, 0, 0);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setAttribute('aWingData', new THREE.Float32BufferAttribute(wingData, 4));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
       return geo;
     }
 
-    const foreGeo = buildWingGeometry(2.35, 2.35, 24, 24);
-    const hindGeo = buildWingGeometry(1.95, 1.95, 20, 20);
+    const wingUniforms = {
+      uTime: { value: 0 },
+      uFlapPhase: { value: 0 },
+      uFlapAmp: { value: 0.92 },
+      uColorCore: { value: activeTheme.core.clone() },
+      uColorMid: { value: activeTheme.mid.clone() },
+      uColorEdge: { value: activeTheme.edge.clone() },
+      uColorVein: { value: activeTheme.vein.clone() },
+    };
 
-    const foreMat = new THREE.MeshStandardMaterial({
-      map: foreTex,
-      emissiveMap: foreTex,
-      emissive: new THREE.Color(0x38bdf8),
-      emissiveIntensity: 0.75,
-      transparent: true,
-      alphaTest: 0.08,
+    const wingMaterial = new THREE.ShaderMaterial({
+      uniforms: wingUniforms,
       side: THREE.DoubleSide,
-      roughness: 0.35,
-      metalness: 0.1,
-    });
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+      vertexShader: `
+        attribute vec4 aWingData;
+        uniform float uTime;
+        uniform float uFlapPhase;
+        uniform float uFlapAmp;
 
-    const hindMat = new THREE.MeshStandardMaterial({
-      map: hindTex,
-      emissiveMap: hindTex,
-      emissive: new THREE.Color(0x818cf8),
-      emissiveIntensity: 0.7,
-      transparent: true,
-      alphaTest: 0.08,
-      side: THREE.DoubleSide,
-      roughness: 0.35,
-      metalness: 0.1,
+        varying vec2 vUv;
+        varying vec4 vWingData;
+        varying vec3 vNormalWorld;
+        varying vec3 vViewDir;
+
+        void main() {
+          vUv = uv;
+          vWingData = aWingData;
+
+          float r = aWingData.x;
+          float chord = aWingData.y;
+          float isFore = aWingData.z;
+          float side = aWingData.w;
+
+          vec3 pos = position;
+
+          float phaseLag = r * 1.35 + (1.0 - isFore) * 0.42 + chord * 0.35;
+          float stroke = sin(uFlapPhase - phaseLag);
+          float angle = stroke * uFlapAmp * pow(r, 0.85) + 0.14 * r;
+
+          float radius = abs(pos.x);
+          float signedX = side * cos(angle) * radius;
+          float liftedY = pos.y + sin(angle) * radius;
+
+          float flutter = sin(uTime * 14.0 - r * 9.0 + chord * 6.0) * 0.025 * pow(r, 2.0);
+          liftedY += flutter;
+
+          pos.x = signedX;
+          pos.y = liftedY;
+
+          vec4 worldPos = modelMatrix * vec4(pos, 1.0);
+          vViewDir = normalize(cameraPosition - worldPos.xyz);
+
+          vec3 approxNormal = normalize(vec3(-side * sin(angle), cos(angle), (chord - 0.5) * 0.35));
+          vNormalWorld = normalize(mat3(modelMatrix) * approxNormal);
+
+          gl_Position = projectionMatrix * viewMatrix * worldPos;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uColorCore;
+        uniform vec3 uColorMid;
+        uniform vec3 uColorEdge;
+        uniform vec3 uColorVein;
+
+        varying vec2 vUv;
+        varying vec4 vWingData;
+        varying vec3 vNormalWorld;
+        varying vec3 vViewDir;
+
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
+        }
+
+        void main() {
+          float r = vWingData.x;
+          float c = vWingData.y;
+          float isFore = vWingData.z;
+
+          float freq = mix(5.0, 11.0, r);
+          float branch = c * freq + sin(r * 7.5 + c * 3.0) * 0.25;
+          float veinDist = abs(fract(branch) - 0.5) * 2.0;
+          float primaryVein = smoothstep(0.86, 0.99, veinDist) * smoothstep(0.04, 0.25, r);
+
+          float subBranch = c * freq * 2.0 + r * 3.0;
+          float subVein = smoothstep(0.92, 1.0, abs(fract(subBranch) - 0.5) * 2.0) * smoothstep(0.45, 0.95, r) * 0.45;
+
+          float veins = clamp(primaryVein + subVein, 0.0, 1.0);
+
+          float shimmer = noise(vec2(r * 24.0 - uTime * 0.8, c * 28.0));
+          float fresnel = pow(1.0 - abs(dot(normalize(vNormalWorld), normalize(vViewDir))), 2.1);
+
+          vec3 baseCol = mix(uColorCore, uColorMid, smoothstep(0.08, 0.68, r + shimmer * 0.14));
+          baseCol = mix(baseCol, uColorEdge, smoothstep(0.62, 0.98, r));
+          baseCol += uColorMid * fresnel * 0.65;
+
+          float spotCoord = length(vec2((r - 0.78) * 1.4, (fract(c * 5.0) - 0.5) * 0.85));
+          float spots = smoothstep(0.24, 0.08, spotCoord) * smoothstep(0.65, 0.85, r);
+
+          float pulse = 0.85 + 0.25 * sin(uTime * 3.2 - r * 5.0);
+          vec3 finalCol = baseCol * pulse;
+          finalCol = mix(finalCol, uColorVein * 1.55, veins * 0.85);
+          finalCol += uColorVein * spots * 1.35;
+
+          float edgeFade = smoothstep(0.0, 0.05, r) * (1.0 - smoothstep(0.94, 1.0, r));
+          float borderGlow = smoothstep(0.88, 0.96, r) * (1.0 - smoothstep(0.96, 1.0, r));
+          finalCol += uColorVein * borderGlow * 0.9;
+
+          float alpha = clamp((0.36 + veins * 0.55 + spots * 0.5 + fresnel * 0.35) * edgeFade, 0.0, 0.96);
+          gl_FragColor = vec4(finalCol, alpha);
+        }
+      `,
     });
 
     const butterfly = new THREE.Group();
     scene.add(butterfly);
 
+    const rightFore = new THREE.Mesh(createSculptedWingGeometry(true, 1), wingMaterial);
+    rightFore.position.set(0.05, 0.03, 0.16);
+
+    const leftFore = new THREE.Mesh(createSculptedWingGeometry(true, -1), wingMaterial);
+    leftFore.position.set(-0.05, 0.03, 0.16);
+
+    const rightHind = new THREE.Mesh(createSculptedWingGeometry(false, 1), wingMaterial);
+    rightHind.position.set(0.04, 0.01, -0.14);
+
+    const leftHind = new THREE.Mesh(createSculptedWingGeometry(false, -1), wingMaterial);
+    leftHind.position.set(-0.04, 0.01, -0.14);
+
+    butterfly.add(rightFore, leftFore, rightHind, leftHind);
+
     const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x0f172a,
-      emissive: 0x0ea5e9,
-      emissiveIntensity: 0.35,
-      roughness: 0.5,
+      color: 0x090d16,
+      emissive: 0xff6d00,
+      emissiveIntensity: 0.45,
+      roughness: 0.35,
+      metalness: 0.2,
     });
 
-    const thorax = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.45, 8, 16), bodyMat);
+    const thorax = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.42, 10, 20), bodyMat);
     thorax.rotation.x = Math.PI * 0.5;
     butterfly.add(thorax);
 
-    const abdomen = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.72, 8, 16), bodyMat);
-    abdomen.rotation.x = Math.PI * 0.5;
-    abdomen.position.z = -0.62;
+    const abdomen = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.78, 10, 20), bodyMat);
+    abdomen.rotation.x = Math.PI * 0.52;
+    abdomen.position.set(0, -0.04, -0.62);
     butterfly.add(abdomen);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 16), bodyMat);
-    head.position.z = 0.36;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 16), bodyMat);
+    head.position.set(0, 0.02, 0.34);
     butterfly.add(head);
 
-    function createAntenna(side) {
+    const tipMat = new THREE.MeshBasicMaterial({ color: activeTheme.vein.clone() });
+
+    function makeAntenna(side) {
       const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.04, 0.06, 0.42),
-        new THREE.Vector3(side * 0.18, 0.34, 0.68),
-        new THREE.Vector3(side * 0.32, 0.52, 0.92),
+        new THREE.Vector3(side * 0.035, 0.06, 0.38),
+        new THREE.Vector3(side * 0.16, 0.34, 0.68),
+        new THREE.Vector3(side * 0.34, 0.56, 0.96),
       ]);
-      const geo = new THREE.TubeGeometry(curve, 16, 0.012, 6, false);
-      const mesh = new THREE.Mesh(geo, bodyMat);
-      const tip = new THREE.Mesh(
-        new THREE.SphereGeometry(0.026, 8, 8),
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
-      );
-      tip.position.set(side * 0.32, 0.52, 0.92);
-      mesh.add(tip);
-      return mesh;
+      const stem = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.01, 6, false), bodyMat);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), tipMat);
+      bulb.position.set(side * 0.34, 0.56, 0.96);
+      stem.add(bulb);
+      return stem;
     }
 
-    butterfly.add(createAntenna(1));
-    butterfly.add(createAntenna(-1));
+    butterfly.add(makeAntenna(1), makeAntenna(-1));
 
-    const leftWingPivot = new THREE.Group();
-    const rightWingPivot = new THREE.Group();
-    butterfly.add(leftWingPivot, rightWingPivot);
-
-    const rightFore = new THREE.Mesh(foreGeo, foreMat);
-    rightFore.rotation.x = -Math.PI * 0.5;
-    rightFore.position.set(0.06, 0.04, 0.18);
-
-    const rightHind = new THREE.Mesh(hindGeo, hindMat);
-    rightHind.rotation.x = -Math.PI * 0.5;
-    rightHind.position.set(0.05, 0.02, -0.25);
-
-    rightWingPivot.add(rightFore, rightHind);
-
-    const leftFore = new THREE.Mesh(foreGeo, foreMat);
-    leftFore.rotation.x = -Math.PI * 0.5;
-    leftFore.scale.x = -1;
-    leftFore.position.set(-0.06, 0.04, 0.18);
-
-    const leftHind = new THREE.Mesh(hindGeo, hindMat);
-    leftHind.rotation.x = -Math.PI * 0.5;
-    leftHind.scale.x = -1;
-    leftHind.position.set(-0.05, 0.02, -0.25);
-
-    leftWingPivot.add(leftFore, leftHind);
-
-    const particleCount = 260;
-    const pPositions = new Float32Array(particleCount * 3);
-    const pPhases = new Float32Array(particleCount);
-    for (let i = 0; i < particleCount; i++) {
-      pPositions[i * 3] = (Math.random() - 0.5) * 14;
-      pPositions[i * 3 + 1] = (Math.random() - 0.5) * 10;
-      pPositions[i * 3 + 2] = (Math.random() - 0.5) * 14;
-      pPhases[i] = Math.random() * Math.PI * 2;
+    const AMBIENT_COUNT = 320;
+    const ambientPos = new Float32Array(AMBIENT_COUNT * 3);
+    const ambientSeed = new Float32Array(AMBIENT_COUNT);
+    for (let i = 0; i < AMBIENT_COUNT; i++) {
+      ambientPos[i * 3] = (Math.random() - 0.5) * 16;
+      ambientPos[i * 3 + 1] = (Math.random() - 0.5) * 11;
+      ambientPos[i * 3 + 2] = (Math.random() - 0.5) * 16;
+      ambientSeed[i] = Math.random() * Math.PI * 2;
     }
 
-    const particleGeo = new THREE.BufferGeometry();
-    particleGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+    const ambientGeo = new THREE.BufferGeometry();
+    ambientGeo.setAttribute('position', new THREE.BufferAttribute(ambientPos, 3));
 
-    const particleMat = new THREE.PointsMaterial({
-      color: 0x38bdf8,
-      size: 0.06,
+    const ambientMat = new THREE.PointsMaterial({
+      color: activeTheme.particle.clone(),
+      size: 0.065,
       transparent: true,
-      opacity: 0.75,
+      opacity: 0.8,
       blending: THREE.AdditiveBlending,
+      depthWrite: false,
     });
 
-    const spores = new THREE.Points(particleGeo, particleMat);
-    scene.add(spores);
+    const ambientSpores = new THREE.Points(ambientGeo, ambientMat);
+    scene.add(ambientSpores);
 
-    const pointer = new THREE.Vector2(0, 0);
+    const TRAIL_COUNT = 260;
+    const trailPos = new Float32Array(TRAIL_COUNT * 3);
+    const trailVel = new Float32Array(TRAIL_COUNT * 3);
+    const trailLife = new Float32Array(TRAIL_COUNT);
+    for (let i = 0; i < TRAIL_COUNT; i++) {
+      trailLife[i] = Math.random();
+    }
+
+    const trailGeo = new THREE.BufferGeometry();
+    trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
+
+    const trailMat = new THREE.PointsMaterial({
+      color: activeTheme.trail.clone(),
+      size: 0.085,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+
+    const trailPoints = new THREE.Points(trailGeo, trailMat);
+    scene.add(trailPoints);
+
+    let trailCursor = 0;
+    function spawnTrailParticle(origin, burst = false) {
+      const idx = trailCursor % TRAIL_COUNT;
+      trailCursor++;
+      trailPos[idx * 3] = origin.x + (Math.random() - 0.5) * 0.12;
+      trailPos[idx * 3 + 1] = origin.y + (Math.random() - 0.5) * 0.12;
+      trailPos[idx * 3 + 2] = origin.z + (Math.random() - 0.5) * 0.12;
+
+      const spread = burst ? 0.055 : 0.014;
+      trailVel[idx * 3] = (Math.random() - 0.5) * spread;
+      trailVel[idx * 3 + 1] = (Math.random() - 0.35) * spread;
+      trailVel[idx * 3 + 2] = (Math.random() - 0.5) * spread - 0.008;
+      trailLife[idx] = 1.0;
+    }
+
+    const pointerNDC = new THREE.Vector2(0, 0);
+    const raycaster = new THREE.Raycaster();
+    const flightPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+    const cursorWorld = new THREE.Vector3(0, 0, 0);
+    let pointerActive = false;
+    let surgeBoost = 0;
+
     window.addEventListener('pointermove', (e) => {
-      pointer.x = (e.clientX / innerWidth) * 2 - 1;
-      pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+      pointerNDC.x = (e.clientX / innerWidth) * 2 - 1;
+      pointerNDC.y = -(e.clientY / innerHeight) * 2 + 1;
+      pointerActive = true;
+    });
+
+    window.addEventListener('pointerdown', () => {
+      surgeBoost = 1.0;
+      for (let i = 0; i < 48; i++) {
+        spawnTrailParticle(butterfly.position, true);
+      }
     });
 
     window.addEventListener('resize', () => {
       camera.aspect = innerWidth / innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(innerWidth, innerHeight);
+      composer.setSize(innerWidth, innerHeight);
+    });
+
+    document.querySelectorAll('.hud button').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.querySelectorAll('.hud button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const next = THEMES[btn.dataset.theme];
+        if (!next) return;
+        activeTheme = next;
+        wingUniforms.uColorCore.value.copy(next.core);
+        wingUniforms.uColorMid.value.copy(next.mid);
+        wingUniforms.uColorEdge.value.copy(next.edge);
+        wingUniforms.uColorVein.value.copy(next.vein);
+        bodyMat.emissive.copy(next.core);
+        tipMat.color.copy(next.vein);
+        ambientMat.color.copy(next.particle);
+        trailMat.color.copy(next.trail);
+      });
     });
 
     const clock = new THREE.Clock();
+    const tipLocalR = new THREE.Vector3();
+    const tipLocalL = new THREE.Vector3();
+    const tipWorld = new THREE.Vector3();
+    const velocity = new THREE.Vector3();
+    let flapPhase = 0;
 
     function animate() {
       requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.getElapsedTime();
 
-      const flapSpeed = 7.2;
-      const flap = Math.sin(t * flapSpeed);
-      const hindFlap = Math.sin(t * flapSpeed - 0.45);
+      surgeBoost = Math.max(0, surgeBoost - dt * 1.4);
 
-      rightWingPivot.rotation.z = flap * 0.92 + 0.12;
-      leftWingPivot.rotation.z = -(flap * 0.92 + 0.12);
+      const target = new THREE.Vector3(
+        Math.sin(t * 0.65) * 1.35 + Math.cos(t * 0.35) * 0.65,
+        Math.sin(t * 1.05) * 0.65 + 0.15,
+        Math.cos(t * 0.55) * 1.15
+      );
 
-      rightHind.rotation.z = (hindFlap - flap) * 0.22;
-      leftHind.rotation.z = -(hindFlap - flap) * 0.22;
-
-      const targetX = pointer.x * 1.4 + Math.sin(t * 0.9) * 0.45;
-      const targetY = pointer.y * 0.9 + Math.cos(t * 1.3) * 0.35 - flap * 0.12;
-      const targetZ = Math.cos(t * 0.7) * 0.4;
-
-      butterfly.position.x += (targetX - butterfly.position.x) * 0.04;
-      butterfly.position.y += (targetY - butterfly.position.y) * 0.04;
-      butterfly.position.z += (targetZ - butterfly.position.z) * 0.04;
-
-      butterfly.rotation.x = 0.28 + Math.sin(t * 1.5) * 0.08 - pointer.y * 0.25;
-      butterfly.rotation.y = Math.sin(t * 0.8) * 0.35 + pointer.x * 0.45;
-      butterfly.rotation.z = -pointer.x * 0.25;
-
-      const posAttr = particleGeo.attributes.position;
-      for (let i = 0; i < particleCount; i++) {
-        let y = posAttr.getY(i) + 0.006 + Math.sin(t + pPhases[i]) * 0.003;
-        if (y > 5) y = -5;
-        posAttr.setY(i, y);
+      if (pointerActive) {
+        raycaster.setFromCamera(pointerNDC, camera);
+        if (raycaster.ray.intersectPlane(flightPlane, cursorWorld)) {
+          target.lerp(cursorWorld, 0.72);
+        }
       }
-      posAttr.needsUpdate = true;
 
-      spores.rotation.y = t * 0.04;
+      const deltaPos = target.clone().sub(butterfly.position);
+      velocity.lerp(deltaPos.multiplyScalar(2.4), 0.08);
+      butterfly.position.addScaledVector(velocity, dt);
+
+      const speed = velocity.length();
+      const flapFreq = 6.2 + Math.min(speed * 2.2, 6.5) + surgeBoost * 5.5;
+      flapPhase += dt * flapFreq;
+
+      wingUniforms.uTime.value = t;
+      wingUniforms.uFlapPhase.value = flapPhase;
+      wingUniforms.uFlapAmp.value = 0.88 + Math.min(speed * 0.08, 0.25);
+
+      const liftBob = -Math.sin(flapPhase - 0.5) * 0.012;
+      butterfly.position.y += liftBob;
+
+      const desiredYaw = Math.atan2(velocity.x, Math.max(0.65, velocity.z + 1.4));
+      const desiredPitch = 0.26 - velocity.y * 0.22 + Math.sin(flapPhase) * 0.05;
+      const desiredRoll = -velocity.x * 0.35;
+
+      butterfly.rotation.y += (desiredYaw - butterfly.rotation.y) * 0.07;
+      butterfly.rotation.x += (desiredPitch - butterfly.rotation.x) * 0.07;
+      butterfly.rotation.z += (desiredRoll - butterfly.rotation.z) * 0.07;
+
+      const tipAngle = Math.sin(flapPhase - 1.35) * wingUniforms.uFlapAmp.value + 0.14;
+      const tipSpan = 2.55;
+      tipLocalR.set(Math.cos(tipAngle) * tipSpan, Math.sin(tipAngle) * tipSpan, 0.85);
+      tipLocalL.set(-Math.cos(tipAngle) * tipSpan, Math.sin(tipAngle) * tipSpan, 0.85);
+
+      tipWorld.copy(tipLocalR).applyMatrix4(butterfly.matrixWorld);
+      spawnTrailParticle(tipWorld, false);
+
+      tipWorld.copy(tipLocalL).applyMatrix4(butterfly.matrixWorld);
+      spawnTrailParticle(tipWorld, false);
+
+      const tAttr = trailGeo.attributes.position;
+      for (let i = 0; i < TRAIL_COUNT; i++) {
+        if (trailLife[i] > 0) {
+          trailLife[i] -= dt * 0.85;
+          trailPos[i * 3] += trailVel[i * 3];
+          trailPos[i * 3 + 1] += trailVel[i * 3 + 1];
+          trailPos[i * 3 + 2] += trailVel[i * 3 + 2];
+        } else {
+          trailPos[i * 3 + 1] = -999;
+        }
+      }
+      tAttr.needsUpdate = true;
+
+      const aAttr = ambientGeo.attributes.position;
+      for (let i = 0; i < AMBIENT_COUNT; i++) {
+        let y = aAttr.getY(i) + 0.004 + Math.sin(t * 0.9 + ambientSeed[i]) * 0.0025;
+        let x = aAttr.getX(i) + Math.cos(t * 0.6 + ambientSeed[i]) * 0.002;
+        if (y > 5.5) y = -5.5;
+        aAttr.setXY(i, x, y);
+      }
+      aAttr.needsUpdate = true;
+      ambientSpores.rotation.y = t * 0.03;
 
       controls.update();
-      renderer.render(scene, camera);
+      composer.render();
     }
 
     animate();
