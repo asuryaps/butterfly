@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Butterfly</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #04060d; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x04060d, 0.035);
+
+    const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(0, 2.2, 6.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.25;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.minDistance = 2.5;
+    controls.maxDistance = 14;
+
+    const ambientLight = new THREE.AmbientLight(0x1b2b4b, 1.4);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.PointLight(0x4deeea, 16, 20);
+    keyLight.position.set(2, 4, 3);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.PointLight(0xb537f2, 14, 20);
+    rimLight.position.set(-3, -2, -3);
+    scene.add(rimLight);
+
+    function createWingTexture(isForewing) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      ctx.clearRect(0, 0, 512, 512);
+
+      const grad = ctx.createRadialGradient(80, 260, 20, 260, 250, 380);
+      grad.addColorStop(0, '#00f5d4');
+      grad.addColorStop(0.45, '#00bbf9');
+      grad.addColorStop(0.8, '#7b2cbf');
+      grad.addColorStop(1, '#10002b');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      if (isForewing) {
+        ctx.moveTo(20, 290);
+        ctx.bezierCurveTo(60, 80, 320, 20, 485, 115);
+        ctx.bezierCurveTo(500, 220, 390, 320, 20, 325);
+      } else {
+        ctx.moveTo(20, 265);
+        ctx.bezierCurveTo(220, 255, 420, 290, 405, 405);
+        ctx.bezierCurveTo(360, 495, 140, 485, 20, 305);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(10, 12, 28, 0.85)';
+      ctx.stroke();
+
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = 'rgba(180, 255, 250, 0.55)';
+      for (let i = 0; i < 7; i++) {
+        ctx.beginPath();
+        ctx.moveTo(25, isForewing ? 305 : 285);
+        const endX = isForewing ? 430 - i * 32 : 365 - i * 35;
+        const endY = isForewing ? 115 + i * 28 : 310 + i * 24;
+        ctx.quadraticCurveTo(200, (isForewing ? 210 : 310) + i * 10, endX, endY);
+        ctx.stroke();
+      }
+
+      for (let i = 0; i < 14; i++) {
+        const t = i / 13;
+        const x = isForewing ? 455 - t * 140 : 380 - t * 180;
+        const y = isForewing ? 125 + t * 165 : 395 + Math.sin(t * Math.PI) * 55;
+        ctx.fillStyle = 'rgba(224, 251, 252, 0.9)';
+        ctx.beginPath();
+        ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const foreTex = createWingTexture(true);
+    const hindTex = createWingTexture(false);
+
+    function buildWingGeometry(width, height, segX, segY) {
+      const geo = new THREE.PlaneGeometry(width, height, segX, segY);
+      geo.translate(width * 0.5, 0, 0);
+      return geo;
+    }
+
+    const foreGeo = buildWingGeometry(2.35, 2.35, 24, 24);
+    const hindGeo = buildWingGeometry(1.95, 1.95, 20, 20);
+
+    const foreMat = new THREE.MeshStandardMaterial({
+      map: foreTex,
+      emissiveMap: foreTex,
+      emissive: new THREE.Color(0x38bdf8),
+      emissiveIntensity: 0.75,
+      transparent: true,
+      alphaTest: 0.08,
+      side: THREE.DoubleSide,
+      roughness: 0.35,
+      metalness: 0.1,
+    });
+
+    const hindMat = new THREE.MeshStandardMaterial({
+      map: hindTex,
+      emissiveMap: hindTex,
+      emissive: new THREE.Color(0x818cf8),
+      emissiveIntensity: 0.7,
+      transparent: true,
+      alphaTest: 0.08,
+      side: THREE.DoubleSide,
+      roughness: 0.35,
+      metalness: 0.1,
+    });
+
+    const butterfly = new THREE.Group();
+    scene.add(butterfly);
+
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.35,
+      roughness: 0.5,
+    });
+
+    const thorax = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.45, 8, 16), bodyMat);
+    thorax.rotation.x = Math.PI * 0.5;
+    butterfly.add(thorax);
+
+    const abdomen = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.72, 8, 16), bodyMat);
+    abdomen.rotation.x = Math.PI * 0.5;
+    abdomen.position.z = -0.62;
+    butterfly.add(abdomen);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 16), bodyMat);
+    head.position.z = 0.36;
+    butterfly.add(head);
+
+    function createAntenna(side) {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.04, 0.06, 0.42),
+        new THREE.Vector3(side * 0.18, 0.34, 0.68),
+        new THREE.Vector3(side * 0.32, 0.52, 0.92),
+      ]);
+      const geo = new THREE.TubeGeometry(curve, 16, 0.012, 6, false);
+      const mesh = new THREE.Mesh(geo, bodyMat);
+      const tip = new THREE.Mesh(
+        new THREE.SphereGeometry(0.026, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      tip.position.set(side * 0.32, 0.52, 0.92);
+      mesh.add(tip);
+      return mesh;
+    }
+
+    butterfly.add(createAntenna(1));
+    butterfly.add(createAntenna(-1));
+
+    const leftWingPivot = new THREE.Group();
+    const rightWingPivot = new THREE.Group();
+    butterfly.add(leftWingPivot, rightWingPivot);
+
+    const rightFore = new THREE.Mesh(foreGeo, foreMat);
+    rightFore.rotation.x = -Math.PI * 0.5;
+    rightFore.position.set(0.06, 0.04, 0.18);
+
+    const rightHind = new THREE.Mesh(hindGeo, hindMat);
+    rightHind.rotation.x = -Math.PI * 0.5;
+    rightHind.position.set(0.05, 0.02, -0.25);
+
+    rightWingPivot.add(rightFore, rightHind);
+
+    const leftFore = new THREE.Mesh(foreGeo, foreMat);
+    leftFore.rotation.x = -Math.PI * 0.5;
+    leftFore.scale.x = -1;
+    leftFore.position.set(-0.06, 0.04, 0.18);
+
+    const leftHind = new THREE.Mesh(hindGeo, hindMat);
+    leftHind.rotation.x = -Math.PI * 0.5;
+    leftHind.scale.x = -1;
+    leftHind.position.set(-0.05, 0.02, -0.25);
+
+    leftWingPivot.add(leftFore, leftHind);
+
+    const particleCount = 260;
+    const pPositions = new Float32Array(particleCount * 3);
+    const pPhases = new Float32Array(particleCount);
+    for (let i = 0; i < particleCount; i++) {
+      pPositions[i * 3] = (Math.random() - 0.5) * 14;
+      pPositions[i * 3 + 1] = (Math.random() - 0.5) * 10;
+      pPositions[i * 3 + 2] = (Math.random() - 0.5) * 14;
+      pPhases[i] = Math.random() * Math.PI * 2;
+    }
+
+    const particleGeo = new THREE.BufferGeometry();
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+
+    const particleMat = new THREE.PointsMaterial({
+      color: 0x38bdf8,
+      size: 0.06,
+      transparent: true,
+      opacity: 0.75,
+      blending: THREE.AdditiveBlending,
+    });
+
+    const spores = new THREE.Points(particleGeo, particleMat);
+    scene.add(spores);
+
+    const pointer = new THREE.Vector2(0, 0);
+    window.addEventListener('pointermove', (e) => {
+      pointer.x = (e.clientX / innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      const flapSpeed = 7.2;
+      const flap = Math.sin(t * flapSpeed);
+      const hindFlap = Math.sin(t * flapSpeed - 0.45);
+
+      rightWingPivot.rotation.z = flap * 0.92 + 0.12;
+      leftWingPivot.rotation.z = -(flap * 0.92 + 0.12);
+
+      rightHind.rotation.z = (hindFlap - flap) * 0.22;
+      leftHind.rotation.z = -(hindFlap - flap) * 0.22;
+
+      const targetX = pointer.x * 1.4 + Math.sin(t * 0.9) * 0.45;
+      const targetY = pointer.y * 0.9 + Math.cos(t * 1.3) * 0.35 - flap * 0.12;
+      const targetZ = Math.cos(t * 0.7) * 0.4;
+
+      butterfly.position.x += (targetX - butterfly.position.x) * 0.04;
+      butterfly.position.y += (targetY - butterfly.position.y) * 0.04;
+      butterfly.position.z += (targetZ - butterfly.position.z) * 0.04;
+
+      butterfly.rotation.x = 0.28 + Math.sin(t * 1.5) * 0.08 - pointer.y * 0.25;
+      butterfly.rotation.y = Math.sin(t * 0.8) * 0.35 + pointer.x * 0.45;
+      butterfly.rotation.z = -pointer.x * 0.25;
+
+      const posAttr = particleGeo.attributes.position;
+      for (let i = 0; i < particleCount; i++) {
+        let y = posAttr.getY(i) + 0.006 + Math.sin(t + pPhases[i]) * 0.003;
+        if (y > 5) y = -5;
+        posAttr.setY(i, y);
+      }
+      posAttr.needsUpdate = true;
+
+      spores.rotation.y = t * 0.04;
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
