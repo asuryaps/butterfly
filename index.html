@@ -318,10 +318,16 @@
           float ndotv = abs(dot(N, V));
           float fresnel = pow(1.0 - ndotv, 2.2);
 
-          // Feathered scale barbules along outer span & trailing margin
+          // Smooth organic margin envelope so borders/glows never clip along grid edges
+          float spanEdgeFade = smoothstep(0.0, 0.04, r) * (1.0 - smoothstep(0.84, 0.99, r));
+          float chordEdgeFade = smoothstep(0.0, 0.06, c) * (1.0 - smoothstep(0.94, 1.0, c));
+          float marginEnvelope = spanEdgeFade * chordEdgeFade;
+
+          // Feathered scale barbules concentrated inside the outer wing margin
           float barbFreq = mix(42.0, 88.0, r);
           float featherBarb = abs(sin(c * barbFreq + sin(r * 28.0) * 1.4));
-          float featherMask = smoothstep(0.62, 0.96, r) * smoothstep(0.15, 0.9, featherBarb);
+          float featherBand = smoothstep(0.58, 0.80, r) * (1.0 - smoothstep(0.86, 0.985, r));
+          float featherMask = featherBand * smoothstep(0.2, 0.92, featherBarb) * chordEdgeFade;
 
           float discCell = length(vec2((r - 0.34) * 1.45, (c - 0.38) * 2.3));
           float cellBorder = smoothstep(0.32, 0.36, discCell) * (1.0 - smoothstep(0.36, 0.41, discCell));
@@ -338,17 +344,17 @@
           float shimmerWave = sin(r * 10.0 - uTime * 2.4 + ndotv * 5.0) * 0.5 + 0.5;
 
           vec3 pigment = mix(uColorCore, uColorMid, smoothstep(0.12, 0.66, r + (scales - 0.5) * 0.12));
-          pigment = mix(pigment, uColorEdge, smoothstep(0.68, 0.95, r));
+          pigment = mix(pigment, uColorEdge, smoothstep(0.68, 0.92, r));
           pigment *= 0.84 + scales * 0.32;
 
           vec3 iridShift = mix(uColorMid, uColorIrid, shimmerWave);
-          pigment += iridShift * fresnel * 0.92;
+          pigment += iridShift * fresnel * 0.92 * marginEnvelope;
 
-          float outerBand = smoothstep(0.83, 0.92, r);
+          float outerBand = smoothstep(0.78, 0.88, r) * (1.0 - smoothstep(0.90, 0.99, r)) * chordEdgeFade;
           pigment = mix(pigment, uColorVein * 1.15, outerBand * 0.85);
 
           float spotPhase = fract(c * 6.0 + 0.5) - 0.5;
-          float spotDist = length(vec2((r - 0.905) * 3.8, spotPhase * 1.25));
+          float spotDist = length(vec2((r - 0.85) * 3.8, spotPhase * 1.25));
           float marginSpots = smoothstep(0.26, 0.11, spotDist) * outerBand;
 
           float eyespotDist = length(vec2((r - 0.72) * 2.4, (c - 0.76) * 2.4));
@@ -356,18 +362,18 @@
           float eyespotPupil = (1.0 - isFore) * smoothstep(0.11, 0.05, eyespotDist);
 
           pigment = mix(pigment, uColorVein, darkVeins * 0.88);
-          pigment += uColorRim * darkVeins * fresnel * 0.8;
-          pigment = mix(pigment, uColorRim * 1.65, marginSpots);
+          pigment += uColorRim * darkVeins * fresnel * 0.8 * marginEnvelope;
+          pigment = mix(pigment, uColorRim * 1.5, marginSpots);
           pigment = mix(pigment, uColorIrid * 1.6, hindEyespot);
           pigment = mix(pigment, uColorVein, eyespotPupil);
-          pigment += uColorRim * featherMask * 0.45;
+          pigment += uColorRim * featherMask * 0.38;
 
-          float rimLine = smoothstep(0.955, 0.985, r) * (1.0 - smoothstep(0.985, 1.0, r));
-          pigment += uColorRim * rimLine * 1.3;
+          // Tapered inner-to-outer rim glow that vanishes before the mesh edge
+          float rimLine = smoothstep(0.82, 0.89, r) * (1.0 - smoothstep(0.89, 0.985, r)) * chordEdgeFade;
+          pigment += uColorRim * rimLine * 0.95;
 
-          float translucency = mix(0.68, 0.95, darkVeins + outerBand * 0.4);
-          float rootFade = smoothstep(0.0, 0.04, r);
-          float alpha = clamp(translucency * rootFade, 0.0, 0.98);
+          float baseTranslucency = mix(0.68, 0.92, darkVeins + outerBand * 0.35);
+          float alpha = clamp(baseTranslucency * marginEnvelope + featherMask * 0.25, 0.0, 0.96);
 
           gl_FragColor = vec4(pigment, alpha);
         }
@@ -524,161 +530,4 @@
     function spawnTrailParticle(origin, burst = false) {
       const idx = trailCursor % TRAIL_COUNT;
       trailCursor++;
-      trailPos[idx * 3] = origin.x + (Math.random() - 0.5) * 0.09;
-      trailPos[idx * 3 + 1] = origin.y + (Math.random() - 0.5) * 0.09;
-      trailPos[idx * 3 + 2] = origin.z + (Math.random() - 0.5) * 0.09;
-
-      const spread = burst ? 0.052 : 0.011;
-      trailVel[idx * 3] = (Math.random() - 0.5) * spread;
-      trailVel[idx * 3 + 1] = (Math.random() - 0.35) * spread;
-      trailVel[idx * 3 + 2] = (Math.random() - 0.5) * spread - 0.006;
-      trailLife[idx] = 1.0;
-    }
-
-    const pointerNDC = new THREE.Vector2(0, 0);
-    const raycaster = new THREE.Raycaster();
-    const flightPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
-    const cursorWorld = new THREE.Vector3(0, 0, 0);
-    let pointerActive = false;
-    let surgeBoost = 0;
-
-    window.addEventListener('pointermove', (e) => {
-      pointerNDC.x = (e.clientX / innerWidth) * 2 - 1;
-      pointerNDC.y = -(e.clientY / innerHeight) * 2 + 1;
-      pointerActive = true;
-    });
-
-    window.addEventListener('pointerdown', () => {
-      surgeBoost = 1.0;
-      for (let i = 0; i < 54; i++) {
-        spawnTrailParticle(butterfly.position, true);
-      }
-    });
-
-    window.addEventListener('resize', () => {
-      camera.aspect = innerWidth / innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(innerWidth, innerHeight);
-      composer.setSize(innerWidth, innerHeight);
-    });
-
-    document.querySelectorAll('.hud button').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        document.querySelectorAll('.hud button').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        const next = THEMES[btn.dataset.theme];
-        if (!next) return;
-        activeTheme = next;
-        wingUniforms.uColorCore.value.copy(next.core);
-        wingUniforms.uColorMid.value.copy(next.mid);
-        wingUniforms.uColorEdge.value.copy(next.edge);
-        wingUniforms.uColorIrid.value.copy(next.irid);
-        wingUniforms.uColorVein.value.copy(next.vein);
-        wingUniforms.uColorRim.value.copy(next.rim);
-        bodyMat.emissive.copy(next.core);
-        stripeMat.color.copy(next.rim);
-        eyeMat.emissive.copy(next.irid);
-        ambientMat.color.copy(next.particle);
-        trailMat.color.copy(next.trail);
-      });
-    });
-
-    const clock = new THREE.Clock();
-    const tipLocalR = new THREE.Vector3();
-    const tipLocalL = new THREE.Vector3();
-    const tipWorld = new THREE.Vector3();
-    const velocity = new THREE.Vector3();
-    let flapPhase = 0;
-
-    function animate() {
-      requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const t = clock.getElapsedTime();
-
-      surgeBoost = Math.max(0, surgeBoost - dt * 1.35);
-
-      const glideCycle = Math.sin(t * 0.45);
-      const isGliding = glideCycle > 0.78 && surgeBoost < 0.1;
-
-      const target = new THREE.Vector3(
-        Math.sin(t * 0.62) * 1.35 + Math.cos(t * 0.34) * 0.65,
-        Math.sin(t * 0.98) * 0.62 + 0.18,
-        Math.cos(t * 0.52) * 1.15
-      );
-
-      if (pointerActive) {
-        raycaster.setFromCamera(pointerNDC, camera);
-        if (raycaster.ray.intersectPlane(flightPlane, cursorWorld)) {
-          target.lerp(cursorWorld, 0.74);
-        }
-      }
-
-      const deltaPos = target.clone().sub(butterfly.position);
-      velocity.lerp(deltaPos.multiplyScalar(2.35), 0.075);
-      butterfly.position.addScaledVector(velocity, dt);
-
-      const speed = velocity.length();
-      const targetFreq = isGliding ? 1.8 : 6.4 + Math.min(speed * 2.1, 6.2) + surgeBoost * 5.5;
-      flapPhase += dt * targetFreq;
-
-      wingUniforms.uTime.value = t;
-      wingUniforms.uFlapPhase.value = flapPhase;
-      const targetAmp = isGliding ? 0.22 : 0.92 + Math.min(speed * 0.07, 0.22);
-      wingUniforms.uFlapAmp.value += (targetAmp - wingUniforms.uFlapAmp.value) * 0.08;
-
-      const upstrokeLift = -Math.sin(flapPhase - 0.55) * 0.014 * (wingUniforms.uFlapAmp.value / 0.92);
-      butterfly.position.y += upstrokeLift;
-
-      const desiredYaw = Math.atan2(velocity.x, Math.max(0.65, velocity.z + 1.4));
-      const desiredPitch = 0.28 - velocity.y * 0.24 + Math.sin(flapPhase) * 0.055;
-      const desiredRoll = -velocity.x * 0.38;
-
-      butterfly.rotation.y += (desiredYaw - butterfly.rotation.y) * 0.07;
-      butterfly.rotation.x += (desiredPitch - butterfly.rotation.x) * 0.07;
-      butterfly.rotation.z += (desiredRoll - butterfly.rotation.z) * 0.07;
-
-      abdomenGroup.rotation.x = Math.sin(flapPhase - 0.8) * 0.09 - 0.04;
-
-      const tipAngle = Math.sin(flapPhase - 1.18) * wingUniforms.uFlapAmp.value + 0.16;
-      const tipSpan = 2.72;
-      tipLocalR.set(Math.cos(tipAngle) * tipSpan, Math.sin(tipAngle) * tipSpan, 0.95);
-      tipLocalL.set(-Math.cos(tipAngle) * tipSpan, Math.sin(tipAngle) * tipSpan, 0.95);
-
-      tipWorld.copy(tipLocalR).applyMatrix4(butterfly.matrixWorld);
-      spawnTrailParticle(tipWorld, false);
-
-      tipWorld.copy(tipLocalL).applyMatrix4(butterfly.matrixWorld);
-      spawnTrailParticle(tipWorld, false);
-
-      const tAttr = trailGeo.attributes.position;
-      for (let i = 0; i < TRAIL_COUNT; i++) {
-        if (trailLife[i] > 0) {
-          trailLife[i] -= dt * 0.82;
-          trailPos[i * 3] += trailVel[i * 3];
-          trailPos[i * 3 + 1] += trailVel[i * 3 + 1];
-          trailPos[i * 3 + 2] += trailVel[i * 3 + 2];
-        } else {
-          trailPos[i * 3 + 1] = -999;
-        }
-      }
-      tAttr.needsUpdate = true;
-
-      const aAttr = ambientGeo.attributes.position;
-      for (let i = 0; i < AMBIENT_COUNT; i++) {
-        let y = aAttr.getY(i) + 0.004 + Math.sin(t * 0.9 + ambientSeed[i]) * 0.0025;
-        let x = aAttr.getX(i) + Math.cos(t * 0.6 + ambientSeed[i]) * 0.002;
-        if (y > 5.5) y = -5.5;
-        aAttr.setXY(i, x, y);
-      }
-      aAttr.needsUpdate = true;
-      ambientSpores.rotation.y = t * 0.03;
-
-      controls.update();
-      composer.render();
-    }
-
-    animate();
-  </script>
-</body>
-</html>
+      trailPos[idx *
