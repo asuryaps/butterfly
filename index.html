@@ -10,7 +10,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: radial-gradient(circle at 50% 35%, #161d1a 0%, #090d0c 62%, #040605 100%);
+      background: radial-gradient(circle at 50% 35%, #1c2420 0%, #0d1210 60%, #060807 100%);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     canvas { display: block; }
@@ -21,13 +21,13 @@
       display: flex;
       gap: 8px;
       z-index: 10;
-      opacity: 0.45;
-      transition: opacity 0.3s ease;
+      opacity: 0.65;
+      transition: opacity 0.25s ease;
     }
     .hud:hover { opacity: 1; }
     .hud button {
-      background: rgba(16, 22, 20, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(16, 22, 20, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       color: #e2e8f0;
       padding: 6px 14px;
       border-radius: 999px;
@@ -42,15 +42,15 @@
       transform: translateY(-1px);
     }
     .hud button.active {
-      border-color: rgba(245, 158, 11, 0.85);
+      border-color: rgba(245, 158, 11, 0.9);
       color: #fff;
     }
   </style>
 </head>
 <body>
   <div class="hud">
-    <button data-species="monarch" class="active">Monarch</button>
-    <button data-species="morpho">Morpho</button>
+    <button data-species="morpho" class="active">Morpho</button>
+    <button data-species="monarch">Monarch</button>
     <button data-species="swallowtail">Swallowtail</button>
   </div>
 
@@ -66,440 +66,297 @@
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x090d0c, 0.035);
+    scene.fog = new THREE.FogExp2(0x0b0f0d, 0.028);
 
     const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
-    camera.position.set(1.8, 1.9, 4.8);
+    camera.position.set(1.2, 2.4, 5.2);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(innerWidth, innerHeight);
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMappingExposure = 1.1;
     document.body.appendChild(renderer.domElement);
-
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.55;
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
-    controls.minDistance = 1.6;
-    controls.maxDistance = 11.0;
+    controls.minDistance = 1.8;
+    controls.maxDistance = 12.0;
 
-    const sunLight = new THREE.DirectionalLight(0xfff4e0, 2.8);
-    sunLight.position.set(3.5, 6.5, 4.2);
-    scene.add(sunLight);
+    scene.add(new THREE.HemisphereLight(0xcbe5d8, 0x1e1915, 1.15));
 
-    const skyFill = new THREE.HemisphereLight(0x9ec5ab, 0x1a1612, 1.1);
-    scene.add(skyFill);
+    const sun = new THREE.DirectionalLight(0xfff3dc, 2.6);
+    sun.position.set(3.5, 6.5, 4.0);
+    scene.add(sun);
 
-    const rimLight = new THREE.DirectionalLight(0xffe8c2, 1.2);
-    rimLight.position.set(-4.0, 2.0, -4.5);
-    scene.add(rimLight);
+    const rim = new THREE.DirectionalLight(0x7dd3fc, 0.9);
+    rim.position.set(-4.0, 2.0, -4.0);
+    scene.add(rim);
 
-    function drawWingPath(ctx, isForewing, w, h) {
-      ctx.beginPath();
-      if (isForewing) {
-        ctx.moveTo(w * 0.04, h * 0.56);
-        ctx.bezierCurveTo(w * 0.22, h * 0.14, w * 0.68, h * 0.04, w * 0.94, h * 0.16);
-        ctx.bezierCurveTo(w * 0.99, h * 0.24, w * 0.93, h * 0.44, w * 0.84, h * 0.58);
-        ctx.bezierCurveTo(w * 0.72, h * 0.72, w * 0.34, h * 0.74, w * 0.04, h * 0.64);
+    // Wing silhouette drawn with root anchored cleanly at x = 0
+    function createWingShape(isFore) {
+      const s = new THREE.Shape();
+      if (isFore) {
+        s.moveTo(0, -0.22);
+        s.bezierCurveTo(0.35, -0.20, 1.25, -0.45, 2.05, -0.25);
+        s.bezierCurveTo(2.42, -0.10, 2.52, 0.45, 2.28, 0.92);
+        s.bezierCurveTo(2.00, 1.32, 1.15, 1.18, 0.0, 0.34);
       } else {
-        ctx.moveTo(w * 0.04, h * 0.32);
-        ctx.bezierCurveTo(w * 0.38, h * 0.24, w * 0.78, h * 0.32, w * 0.86, h * 0.52);
-        ctx.bezierCurveTo(w * 0.90, h * 0.64, w * 0.82, h * 0.76, w * 0.74, h * 0.82);
-        ctx.bezierCurveTo(w * 0.78, h * 0.92, w * 0.73, h * 0.97, w * 0.67, h * 0.88);
-        ctx.bezierCurveTo(w * 0.48, h * 0.94, w * 0.18, h * 0.82, w * 0.04, h * 0.48);
+        s.moveTo(0, 0.16);
+        s.bezierCurveTo(0.45, 0.18, 1.35, 0.14, 1.72, -0.26);
+        s.bezierCurveTo(1.94, -0.58, 1.74, -1.08, 1.36, -1.32);
+        s.bezierCurveTo(1.26, -1.56, 1.10, -1.58, 1.04, -1.38);
+        s.bezierCurveTo(0.66, -1.48, 0.18, -1.16, 0.0, -0.32);
       }
-      ctx.closePath();
+      return s;
     }
 
-    function generateSpeciesTextures(species) {
-      const size = 1024;
-      const colorCanvas = document.createElement('canvas');
-      const alphaCanvas = document.createElement('canvas');
-      const bumpCanvas = document.createElement('canvas');
-      colorCanvas.width = alphaCanvas.width = bumpCanvas.width = size;
-      colorCanvas.height = alphaCanvas.height = bumpCanvas.height = size;
+    function createWingGeometry(isFore) {
+      const shape = createWingShape(isFore);
+      const geo = new THREE.ShapeGeometry(shape, 40);
 
-      const ctx = colorCanvas.getContext('2d');
-      const actx = alphaCanvas.getContext('2d');
-      const bctx = bumpCanvas.getContext('2d');
-
-      function paintHalf(isFore, offsetY) {
-        ctx.save();
-        actx.save();
-        bctx.save();
-
-        ctx.translate(0, offsetY);
-        actx.translate(0, offsetY);
-        bctx.translate(0, offsetY);
-
-        const h = size * 0.5;
-        drawWingPath(actx, isFore, size, h);
-        actx.fillStyle = '#ffffff';
-        actx.fill();
-
-        drawWingPath(ctx, isFore, size, h);
-        ctx.clip();
-
-        drawWingPath(bctx, isFore, size, h);
-        bctx.fillStyle = '#606060';
-        bctx.fill();
-        bctx.clip();
-
-        const grad = ctx.createLinearGradient(0, 0, size * 0.95, h * 0.85);
-        if (species === 'monarch') {
-          grad.addColorStop(0, '#b83308');
-          grad.addColorStop(0.28, '#e85d04');
-          grad.addColorStop(0.65, '#f48c06');
-          grad.addColorStop(0.92, '#dc2f02');
-          grad.addColorStop(1, '#140c08');
-        } else if (species === 'morpho') {
-          grad.addColorStop(0, '#03045e');
-          grad.addColorStop(0.25, '#0077b6');
-          grad.addColorStop(0.6, '#00b4d8');
-          grad.addColorStop(0.86, '#48cae4');
-          grad.addColorStop(1, '#080b14');
-        } else {
-          grad.addColorStop(0, '#1b1912');
-          grad.addColorStop(0.22, '#e9c46a');
-          grad.addColorStop(0.62, '#f4d35e');
-          grad.addColorStop(0.86, '#d4a373');
-          grad.addColorStop(1, '#14120c');
-        }
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, size, h);
-
-        for (let i = 0; i < 6500; i++) {
-          const sx = Math.random() * size;
-          const sy = Math.random() * h;
-          const bright = Math.random() > 0.5;
-          ctx.fillStyle = bright ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.045)';
-          ctx.fillRect(sx, sy, 2, 1.5);
-          bctx.fillStyle = bright ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)';
-          bctx.fillRect(sx, sy, 2, 1.5);
-        }
-
-        const veinColor = species === 'morpho' ? '#070b19' : '#120b07';
-        ctx.strokeStyle = veinColor;
-        bctx.strokeStyle = '#d8d8d8';
-        ctx.lineCap = 'round';
-        bctx.lineCap = 'round';
-
-        const rootX = size * 0.04;
-        const rootY = isFore ? h * 0.59 : h * 0.39;
-
-        const cellEndX = size * (isFore ? 0.52 : 0.44);
-        const cellTopY = isFore ? h * 0.25 : h * 0.32;
-        const cellBotY = isFore ? h * 0.46 : h * 0.54;
-
-        ctx.lineWidth = 8.5;
-        bctx.lineWidth = 7;
-        ctx.beginPath();
-        ctx.moveTo(rootX, rootY - 6);
-        ctx.lineTo(cellEndX, cellTopY);
-        ctx.lineTo(cellEndX + 18, cellBotY);
-        ctx.lineTo(rootX, rootY + 6);
-        ctx.stroke();
-
-        bctx.beginPath();
-        bctx.moveTo(rootX, rootY - 6);
-        bctx.lineTo(cellEndX, cellTopY);
-        bctx.lineTo(cellEndX + 18, cellBotY);
-        bctx.lineTo(rootX, rootY + 6);
-        bctx.stroke();
-
-        const rays = isFore
-          ? [
-              [cellEndX, cellTopY, size * 0.92, h * 0.14],
-              [cellEndX, cellTopY, size * 0.96, h * 0.24],
-              [cellEndX + 6, (cellTopY + cellBotY) * 0.5, size * 0.94, h * 0.36],
-              [cellEndX + 18, cellBotY, size * 0.89, h * 0.49],
-              [cellEndX + 18, cellBotY, size * 0.81, h * 0.61],
-              [rootX + 90, rootY + 14, size * 0.68, h * 0.69],
-            ]
-          : [
-              [cellEndX, cellTopY, size * 0.82, h * 0.44],
-              [cellEndX + 8, (cellTopY + cellBotY) * 0.5, size * 0.86, h * 0.58],
-              [cellEndX + 18, cellBotY, size * 0.80, h * 0.72],
-              [cellEndX + 18, cellBotY, size * 0.71, h * 0.89],
-              [rootX + 70, rootY + 16, size * 0.52, h * 0.87],
-              [rootX + 40, rootY + 20, size * 0.32, h * 0.76],
-            ];
-
-        for (const [x1, y1, x2, y2] of rays) {
-          ctx.lineWidth = 6.2;
-          ctx.beginPath();
-          ctx.moveTo(x1, y1);
-          ctx.quadraticCurveTo((x1 + x2) * 0.52, (y1 + y2) * 0.48, x2, y2);
-          ctx.stroke();
-
-          bctx.lineWidth = 5.5;
-          bctx.beginPath();
-          bctx.moveTo(x1, y1);
-          bctx.quadraticCurveTo((x1 + x2) * 0.52, (y1 + y2) * 0.48, x2, y2);
-          bctx.stroke();
-        }
-
-        drawWingPath(ctx, isFore, size, h);
-        ctx.lineWidth = species === 'morpho' ? 34 : 42;
-        ctx.strokeStyle = veinColor;
-        ctx.stroke();
-
-        if (species === 'swallowtail' && !isFore) {
-          ctx.fillStyle = '#2563eb';
-          ctx.beginPath();
-          ctx.arc(size * 0.74, h * 0.68, 22, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#dc2626';
-          ctx.beginPath();
-          ctx.arc(size * 0.64, h * 0.80, 15, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        const spotCount = isFore ? 13 : 11;
-        for (let i = 0; i < spotCount; i++) {
-          const t = (i + 0.5) / spotCount;
-          const sx = isFore ? size * (0.94 - t * 0.24) : size * (0.84 - t * 0.48);
-          const sy = isFore ? h * (0.17 + t * 0.48) : h * (0.48 + Math.sin(t * Math.PI) * 0.37);
-          ctx.fillStyle = species === 'swallowtail' ? '#fef08a' : '#f8fafc';
-          ctx.beginPath();
-          ctx.ellipse(sx, sy, 6.5, 4.2, 0.4, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        if (isFore && species === 'monarch') {
-          const apexSpots = [
-            [0.84, 0.17, 11],
-            [0.88, 0.23, 10],
-            [0.79, 0.21, 9],
-            [0.83, 0.29, 8],
-          ];
-          for (const [fx, fy, rad] of apexSpots) {
-            ctx.fillStyle = '#fdba74';
-            ctx.beginPath();
-            ctx.ellipse(size * fx, h * fy, rad, rad * 0.65, -0.3, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-
-        ctx.restore();
-        actx.restore();
-        bctx.restore();
-      }
-
-      paintHalf(true, 0);
-      paintHalf(false, size * 0.5);
-
-      const map = new THREE.CanvasTexture(colorCanvas);
-      map.colorSpace = THREE.SRGBColorSpace;
-      map.anisotropy = 8;
-
-      const alphaMap = new THREE.CanvasTexture(alphaCanvas);
-      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-
-      return { map, alphaMap, bumpMap };
-    }
-
-    function buildSculptedWingMesh(isForewing, side, material) {
-      const segX = 44;
-      const segZ = 32;
-      const width = isForewing ? 2.55 : 1.92;
-      const depth = isForewing ? 1.85 : 1.65;
-
-      const geo = new THREE.PlaneGeometry(width, depth, segX, segZ);
-      geo.rotateX(-Math.PI * 0.5);
-      geo.translate(width * 0.5, 0, isForewing ? depth * 0.14 : -depth * 0.26);
-
-      const pos = geo.attributes.position;
+      // Compute clean 0..1 UVs matching shape bounding box
+      geo.computeBoundingBox();
+      const bb = geo.boundingBox;
+      const w = bb.max.x - bb.min.x;
+      const h = bb.max.y - bb.min.y;
       const uv = geo.attributes.uv;
-      const basePos = new Float32Array(pos.array.length);
+      const pos = geo.attributes.position;
 
       for (let i = 0; i < pos.count; i++) {
-        const u = uv.getX(i);
-        const vRaw = uv.getY(i);
-        const vMapped = isForewing ? 0.5 + vRaw * 0.5 : vRaw * 0.5;
-        uv.setXY(i, u, vMapped);
-
-        let x = pos.getX(i);
-        let z = pos.getZ(i);
-
-        if (isForewing) {
-          z += Math.sin(u * Math.PI * 0.65) * 0.48 * (1.0 - vRaw * 0.45);
-        } else {
-          z -= Math.sin(u * Math.PI * 0.7) * 0.28 * vRaw;
-        }
-
-        const camber = Math.sin((1.0 - vRaw) * Math.PI) * 0.055 * Math.sin(u * Math.PI);
-        const arch = Math.sin(u * Math.PI * 0.85) * 0.045;
-        const y = camber + arch;
-
-        pos.setXYZ(i, x * side, y, z);
-        basePos[i * 3] = x * side;
-        basePos[i * 3 + 1] = y;
-        basePos[i * 3 + 2] = z;
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        uv.setXY(i, (x - bb.min.x) / w, (y - bb.min.y) / h);
       }
 
-      if (side < 0) {
-        const idx = geo.index.array;
-        for (let i = 0; i < idx.length; i += 3) {
-          const tmp = idx[i + 1];
-          idx[i + 1] = idx[i + 2];
-          idx[i + 2] = tmp;
-        }
-      }
-
+      // Lay wing flat in XZ plane, keeping root pinned at x = 0
+      geo.rotateX(-Math.PI * 0.5);
       geo.computeVertexNormals();
-      const mesh = new THREE.Mesh(geo, material);
-      mesh.userData = { basePos, width, side, isForewing };
-      return mesh;
+      return geo;
     }
 
-    let currentTextures = generateSpeciesTextures('monarch');
+    function createWingTexture(species, isFore) {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
 
-    const wingMaterial = new THREE.MeshPhysicalMaterial({
-      map: currentTextures.map,
-      alphaMap: currentTextures.alphaMap,
-      bumpMap: currentTextures.bumpMap,
-      bumpScale: 0.018,
-      transparent: true,
-      alphaTest: 0.15,
+      const grad = ctx.createLinearGradient(0, size * 0.5, size, isFore ? size * 0.1 : size * 0.9);
+      if (species === 'monarch') {
+        grad.addColorStop(0, '#a83208');
+        grad.addColorStop(0.28, '#e85d04');
+        grad.addColorStop(0.66, '#f48c06');
+        grad.addColorStop(0.88, '#1a120d');
+        grad.addColorStop(1, '#0e0a07');
+      } else if (species === 'morpho') {
+        grad.addColorStop(0, '#040a24');
+        grad.addColorStop(0.22, '#023e8a');
+        grad.addColorStop(0.55, '#0096c7');
+        grad.addColorStop(0.82, '#48cae4');
+        grad.addColorStop(0.95, '#0a0f1c');
+        grad.addColorStop(1, '#070a12');
+      } else {
+        grad.addColorStop(0, '#1e1b13');
+        grad.addColorStop(0.24, '#e9c46a');
+        grad.addColorStop(0.68, '#f4d35e');
+        grad.addColorStop(0.88, '#1c1812');
+        grad.addColorStop(1, '#0f0d0a');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      // Fine microscopic wing-scale texture
+      for (let i = 0; i < 6000; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.032)' : 'rgba(0,0,0,0.04)';
+        ctx.fillRect(Math.random() * size, Math.random() * size, 2.2, 1.4);
+      }
+
+      // Soft dark outer rim vignette
+      const rimGrad = ctx.createRadialGradient(size * 0.25, size * 0.5, size * 0.28, size * 0.35, size * 0.5, size * 0.72);
+      rimGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      rimGrad.addColorStop(0.72, 'rgba(0,0,0,0.12)');
+      rimGrad.addColorStop(1, species === 'morpho' ? 'rgba(6,9,18,0.92)' : 'rgba(14,10,7,0.94)');
+      ctx.fillStyle = rimGrad;
+      ctx.fillRect(0, 0, size, size);
+
+      // Natural branching veins
+      ctx.strokeStyle = species === 'morpho' ? 'rgba(8,14,30,0.75)' : 'rgba(18,10,6,0.88)';
+      ctx.lineCap = 'round';
+      const rootY = isFore ? size * 0.62 : size * 0.30;
+      const cellX = size * 0.48;
+      const cellYTop = isFore ? size * 0.38 : size * 0.34;
+      const cellYBot = isFore ? size * 0.56 : size * 0.54;
+
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(0, rootY);
+      ctx.lineTo(cellX, cellYTop);
+      ctx.lineTo(cellX + 12, cellYBot);
+      ctx.closePath();
+      ctx.stroke();
+
+      const targets = isFore
+        ? [
+            [size * 0.96, size * 0.14],
+            [size * 0.98, size * 0.28],
+            [size * 0.95, size * 0.44],
+            [size * 0.90, size * 0.60],
+            [size * 0.78, size * 0.76],
+            [size * 0.58, size * 0.88],
+          ]
+        : [
+            [size * 0.90, size * 0.26],
+            [size * 0.95, size * 0.46],
+            [size * 0.88, size * 0.66],
+            [size * 0.74, size * 0.84],
+            [size * 0.50, size * 0.92],
+          ];
+
+      for (const [tx, ty] of targets) {
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(cellX, (cellYTop + cellYBot) * 0.5);
+        ctx.quadraticCurveTo((cellX + tx) * 0.5, ((cellYTop + cellYBot) * 0.5 + ty) * 0.46, tx, ty);
+        ctx.stroke();
+      }
+
+      // Delicate marginal white/cream spots
+      const spots = isFore ? 9 : 7;
+      for (let i = 0; i < spots; i++) {
+        const t = (i + 0.5) / spots;
+        const sx = isFore ? size * (0.90 - t * 0.14) : size * (0.86 - t * 0.36);
+        const sy = isFore ? size * (0.18 + t * 0.52) : size * (0.34 + t * 0.50);
+        ctx.fillStyle = species === 'swallowtail' ? 'rgba(254,240,138,0.88)' : 'rgba(248,250,252,0.85)';
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, 4.5, 3.0, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (species === 'swallowtail' && !isFore) {
+        ctx.fillStyle = 'rgba(37,99,235,0.88)';
+        ctx.beginPath();
+        ctx.arc(size * 0.66, size * 0.72, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(220,38,38,0.88)';
+        ctx.beginPath();
+        ctx.arc(size * 0.54, size * 0.80, 11, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    let foreTex = createWingTexture('morpho', true);
+    let hindTex = createWingTexture('morpho', false);
+
+    const foreMat = new THREE.MeshPhysicalMaterial({
+      map: foreTex,
       side: THREE.DoubleSide,
-      roughness: 0.58,
-      metalness: 0.04,
-      sheen: 0.75,
-      sheenRoughness: 0.42,
-      sheenColor: new THREE.Color(0xffedd5),
-      iridescence: 0.25,
+      roughness: 0.45,
+      metalness: 0.08,
+      sheen: 0.7,
+      sheenRoughness: 0.45,
+      sheenColor: new THREE.Color(0x90e0ef),
+      iridescence: 0.85,
+      iridescenceIOR: 1.38,
+    });
+
+    const hindMat = new THREE.MeshPhysicalMaterial({
+      map: hindTex,
+      side: THREE.DoubleSide,
+      roughness: 0.45,
+      metalness: 0.08,
+      sheen: 0.7,
+      sheenRoughness: 0.45,
+      sheenColor: new THREE.Color(0x90e0ef),
+      iridescence: 0.85,
       iridescenceIOR: 1.38,
     });
 
     const butterfly = new THREE.Group();
     scene.add(butterfly);
 
-    const rightFore = buildSculptedWingMesh(true, 1, wingMaterial);
-    rightFore.position.set(0.05, 0.045, 0.08);
-
-    const leftFore = buildSculptedWingMesh(true, -1, wingMaterial);
-    leftFore.position.set(-0.05, 0.045, 0.08);
-
-    const rightHind = buildSculptedWingMesh(false, 1, wingMaterial);
-    rightHind.position.set(0.04, 0.025, -0.06);
-
-    const leftHind = buildSculptedWingMesh(false, -1, wingMaterial);
-    leftHind.position.set(-0.04, 0.025, -0.06);
-
-    butterfly.add(rightFore, leftFore, rightHind, leftHind);
-    const wingMeshes = [rightFore, leftFore, rightHind, leftHind];
-
-    const velvetMat = new THREE.MeshStandardMaterial({
-      color: 0x14110f,
+    // Body anatomy
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0x151312,
       roughness: 0.88,
       metalness: 0.05,
     });
 
-    const spotMat = new THREE.MeshStandardMaterial({
-      color: 0xf1f5f9,
-      roughness: 0.65,
-    });
-
-    const thorax = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.36, 12, 24), velvetMat);
+    const thorax = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.42, 12, 24), bodyMat);
     thorax.rotation.x = Math.PI * 0.5;
-    thorax.position.set(0, 0.015, 0.04);
+    thorax.position.set(0, 0.0, 0.08);
     butterfly.add(thorax);
 
-    [
-      [-0.05, 0.095, 0.14],
-      [0.05, 0.095, 0.14],
-      [-0.06, 0.09, -0.02],
-      [0.06, 0.09, -0.02],
-    ].forEach(([sx, sy, sz]) => {
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), spotMat);
-      dot.position.set(sx, sy, sz);
-      butterfly.add(dot);
-    });
-
     const abdomenGroup = new THREE.Group();
-    abdomenGroup.position.set(0, -0.01, -0.22);
+    abdomenGroup.position.set(0, -0.015, -0.18);
     butterfly.add(abdomenGroup);
 
-    const segTotal = 8;
-    for (let i = 0; i < segTotal; i++) {
-      const t = i / (segTotal - 1);
-      const rad = Math.sin(t * Math.PI * 0.84 + 0.24) * 0.072;
-      const seg = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.022, rad), 14, 12), velvetMat);
+    for (let i = 0; i < 7; i++) {
+      const t = i / 6;
+      const r = Math.sin(t * Math.PI * 0.85 + 0.28) * 0.078;
+      const seg = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.024, r), 12, 10), bodyMat);
       seg.scale.set(0.92, 0.96, 1.48);
-      seg.position.set(0, -t * 0.11, -i * 0.112);
+      seg.position.set(0, -t * 0.08, -i * 0.115);
       abdomenGroup.add(seg);
-
-      if (i > 0 && i < segTotal - 1) {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(rad * 0.93, 0.004, 6, 18), spotMat);
-        ring.position.copy(seg.position);
-        abdomenGroup.add(ring);
-      }
     }
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.092, 18, 18), velvetMat);
-    head.scale.set(1.1, 0.95, 0.92);
-    head.position.set(0, 0.025, 0.30);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.10, 16, 16), bodyMat);
+    head.position.set(0, 0.02, 0.36);
     butterfly.add(head);
 
-    const eyeMat = new THREE.MeshPhysicalMaterial({
-      color: 0x0b0908,
-      roughness: 0.12,
-      metalness: 0.1,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
-    });
-
     [-1, 1].forEach((side) => {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.044, 16, 16), eyeMat);
-      eye.position.set(side * 0.076, 0.036, 0.33);
+      const eye = new THREE.Mesh(
+        new THREE.SphereGeometry(0.046, 14, 14),
+        new THREE.MeshPhysicalMaterial({ color: 0x0a0908, roughness: 0.15, clearcoat: 1.0 })
+      );
+      eye.position.set(side * 0.078, 0.032, 0.39);
       butterfly.add(eye);
-    });
 
-    const proboscisCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, -0.02, 0.36),
-      new THREE.Vector3(0, -0.10, 0.41),
-      new THREE.Vector3(0, -0.14, 0.35),
-      new THREE.Vector3(0, -0.10, 0.31),
-    ]);
-    butterfly.add(new THREE.Mesh(new THREE.TubeGeometry(proboscisCurve, 16, 0.006, 6, false), velvetMat));
-
-    [-1, 1].forEach((side) => {
       const antCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.03, 0.08, 0.34),
-        new THREE.Vector3(side * 0.13, 0.33, 0.62),
-        new THREE.Vector3(side * 0.28, 0.54, 0.88),
-        new THREE.Vector3(side * 0.33, 0.58, 0.94),
+        new THREE.Vector3(side * 0.03, 0.08, 0.40),
+        new THREE.Vector3(side * 0.15, 0.32, 0.68),
+        new THREE.Vector3(side * 0.30, 0.52, 0.94),
       ]);
-      const stem = new THREE.Mesh(new THREE.TubeGeometry(antCurve, 20, 0.0075, 6, false), velvetMat);
-      const club = new THREE.Mesh(new THREE.CapsuleGeometry(0.015, 0.042, 6, 10), velvetMat);
-      club.position.set(side * 0.33, 0.58, 0.94);
+      const ant = new THREE.Mesh(new THREE.TubeGeometry(antCurve, 18, 0.008, 6, false), bodyMat);
+      const club = new THREE.Mesh(new THREE.CapsuleGeometry(0.015, 0.042, 6, 8), bodyMat);
+      club.position.set(side * 0.30, 0.52, 0.94);
       club.rotation.set(0.65, 0, -side * 0.45);
-      stem.add(club);
-      butterfly.add(stem);
-
-      [-0.06, 0.05].forEach((zOff, idx) => {
-        const legCurve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * 0.04, -0.06, zOff),
-          new THREE.Vector3(side * 0.11, -0.19, zOff - 0.08),
-          new THREE.Vector3(side * 0.07, -0.28, zOff - 0.22 - idx * 0.05),
-        ]);
-        butterfly.add(new THREE.Mesh(new THREE.TubeGeometry(legCurve, 10, 0.0055, 5, false), velvetMat));
-      });
+      ant.add(club);
+      butterfly.add(ant);
     });
 
-    const DUST_COUNT = 180;
+    // Wing geometry anchored directly INSIDE the thorax (no gaps!)
+    const foreGeo = createWingGeometry(true);
+    const hindGeo = createWingGeometry(false);
+
+    const rightPivot = new THREE.Group();
+    const leftPivot = new THREE.Group();
+    butterfly.add(rightPivot, leftPivot);
+
+    const rightFore = new THREE.Mesh(foreGeo, foreMat);
+    rightFore.position.set(0.01, 0.035, 0.12);
+    const rightHind = new THREE.Mesh(hindGeo, hindMat);
+    rightHind.position.set(0.01, 0.012, -0.06);
+    rightPivot.add(rightFore, rightHind);
+
+    const leftFore = new THREE.Mesh(foreGeo, foreMat);
+    leftFore.scale.x = -1;
+    leftFore.position.set(-0.01, 0.035, 0.12);
+    const leftHind = new THREE.Mesh(hindGeo, hindMat);
+    leftHind.scale.x = -1;
+    leftHind.position.set(-0.01, 0.012, -0.06);
+    leftPivot.add(leftFore, leftHind);
+
+    // Subtle warm sunlit dust motes
+    const DUST_COUNT = 150;
     const dustPos = new Float32Array(DUST_COUNT * 3);
     const dustPhase = new Float32Array(DUST_COUNT);
     for (let i = 0; i < DUST_COUNT; i++) {
@@ -508,20 +365,13 @@
       dustPos[i * 3 + 2] = (Math.random() - 0.5) * 12;
       dustPhase[i] = Math.random() * Math.PI * 2;
     }
-
     const dustGeo = new THREE.BufferGeometry();
     dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
-
-    const dustMat = new THREE.PointsMaterial({
-      color: 0xfde68a,
-      size: 0.032,
-      transparent: true,
-      opacity: 0.35,
-      depthWrite: false,
-    });
-
-    const dustField = new THREE.Points(dustGeo, dustMat);
-    scene.add(dustField);
+    const dust = new THREE.Points(
+      dustGeo,
+      new THREE.PointsMaterial({ color: 0xfde68a, size: 0.032, transparent: true, opacity: 0.35 })
+    );
+    scene.add(dust);
 
     document.querySelectorAll('.hud button').forEach((btn) => {
       btn.addEventListener('click', (e) => {
@@ -529,35 +379,31 @@
         document.querySelectorAll('.hud button').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         const sp = btn.dataset.species;
-        const nextTex = generateSpeciesTextures(sp);
-        currentTextures.map.dispose();
-        currentTextures.alphaMap.dispose();
-        currentTextures.bumpMap.dispose();
-        currentTextures = nextTex;
-        wingMaterial.map = nextTex.map;
-        wingMaterial.alphaMap = nextTex.alphaMap;
-        wingMaterial.bumpMap = nextTex.bumpMap;
-        wingMaterial.iridescence = sp === 'morpho' ? 0.92 : 0.25;
-        wingMaterial.sheenColor.set(sp === 'morpho' ? 0x38bdf8 : 0xffedd5);
-        wingMaterial.needsUpdate = true;
+        foreTex.dispose();
+        hindTex.dispose();
+        foreTex = createWingTexture(sp, true);
+        hindTex = createWingTexture(sp, false);
+        foreMat.map = foreTex;
+        hindMat.map = hindTex;
+        foreMat.iridescence = sp === 'morpho' ? 0.85 : 0.2;
+        hindMat.iridescence = sp === 'morpho' ? 0.85 : 0.2;
+        foreMat.sheenColor.set(sp === 'morpho' ? 0x90e0ef : 0xffedd5);
+        hindMat.sheenColor.set(sp === 'morpho' ? 0x90e0ef : 0xffedd5);
+        foreMat.needsUpdate = true;
+        hindMat.needsUpdate = true;
       });
     });
 
     const pointerNDC = new THREE.Vector2(0, 0);
     const raycaster = new THREE.Raycaster();
     const flightPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
-    const cursorWorld = new THREE.Vector3(0, 0, 0);
+    const cursorWorld = new THREE.Vector3();
     let pointerActive = false;
-    let flutterSurge = 0;
 
     window.addEventListener('pointermove', (e) => {
       pointerNDC.x = (e.clientX / innerWidth) * 2 - 1;
       pointerNDC.y = -(e.clientY / innerHeight) * 2 + 1;
       pointerActive = true;
-    });
-
-    window.addEventListener('pointerdown', () => {
-      flutterSurge = 1.0;
     });
 
     window.addEventListener('resize', () => {
@@ -566,95 +412,61 @@
       renderer.setSize(innerWidth, innerHeight);
     });
 
-    function deformWings(flapPhase, amplitude, time) {
-      for (const mesh of wingMeshes) {
-        const { basePos, width, side, isForewing } = mesh.userData;
-        const pos = mesh.geometry.attributes.position;
-        const hindDelay = isForewing ? 0.0 : 0.42;
-
-        for (let i = 0; i < pos.count; i++) {
-          const bx = basePos[i * 3];
-          const by = basePos[i * 3 + 1];
-          const bz = basePos[i * 3 + 2];
-
-          const r = Math.min(1.0, Math.abs(bx) / width);
-          const spanLag = r * 0.95 + hindDelay;
-          const raw = Math.sin(flapPhase - spanLag);
-          const stroke = raw + 0.16 * Math.sin(2.0 * (flapPhase - spanLag));
-          const angle = stroke * amplitude * Math.pow(r, 0.86) + 0.18 * r;
-
-          const radius = Math.abs(bx);
-          const nx = side * Math.cos(angle) * radius;
-          const chordTwist = -Math.cos(flapPhase - spanLag) * 0.18 * r * bz;
-          const flutter = Math.sin(time * 15.0 - r * 10.0 + bz * 6.0) * 0.012 * r * r;
-          const ny = by + Math.sin(angle) * radius + chordTwist + flutter;
-
-          pos.setXYZ(i, nx, ny, bz);
-        }
-        pos.needsUpdate = true;
-        mesh.geometry.computeVertexNormals();
-      }
-    }
-
     const clock = new THREE.Clock();
     const velocity = new THREE.Vector3();
     let flapPhase = 0;
-    let currentAmp = 0.92;
 
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.getElapsedTime();
 
-      flutterSurge = Math.max(0, flutterSurge - dt * 1.3);
-
-      const glideGate = Math.sin(t * 0.42);
-      const gliding = glideGate > 0.76 && flutterSurge < 0.1;
-
       const target = new THREE.Vector3(
-        Math.sin(t * 0.65) * 1.25 + Math.cos(t * 0.33) * 0.55,
-        Math.sin(t * 1.05) * 0.55 + 0.15,
-        Math.cos(t * 0.52) * 1.05
+        Math.sin(t * 0.62) * 1.15,
+        Math.sin(t * 1.02) * 0.45 + 0.12,
+        Math.cos(t * 0.50) * 0.9
       );
 
       if (pointerActive) {
         raycaster.setFromCamera(pointerNDC, camera);
         if (raycaster.ray.intersectPlane(flightPlane, cursorWorld)) {
-          target.lerp(cursorWorld, 0.75);
+          target.lerp(cursorWorld, 0.65);
         }
       }
 
       const diff = target.clone().sub(butterfly.position);
-      velocity.lerp(diff.multiplyScalar(2.3), 0.075);
+      velocity.lerp(diff.multiplyScalar(2.2), 0.07);
       butterfly.position.addScaledVector(velocity, dt);
 
       const speed = velocity.length();
-      const targetFreq = gliding ? 1.4 : 6.6 + Math.min(speed * 2.1, 6.0) + flutterSurge * 5.2;
-      flapPhase += dt * targetFreq;
+      flapPhase += dt * (6.2 + Math.min(speed * 2.0, 5.2));
 
-      const targetAmp = gliding ? 0.18 : 0.94 + Math.min(speed * 0.06, 0.2);
-      currentAmp += (targetAmp - currentAmp) * 0.08;
+      const flap = Math.sin(flapPhase);
+      const hindFlap = Math.sin(flapPhase - 0.35);
 
-      deformWings(flapPhase, currentAmp, t);
+      rightPivot.rotation.z = flap * 0.82 + 0.18;
+      leftPivot.rotation.z = -(flap * 0.82 + 0.18);
 
-      butterfly.position.y += -Math.sin(flapPhase - 0.5) * 0.015 * (currentAmp / 0.94);
+      rightHind.rotation.z = (hindFlap - flap) * 0.16;
+      leftHind.rotation.z = -(hindFlap - flap) * 0.16;
 
-      const yaw = Math.atan2(velocity.x, Math.max(0.65, velocity.z + 1.35));
-      const pitch = 0.26 - velocity.y * 0.22 + Math.sin(flapPhase) * 0.055;
-      const roll = -velocity.x * 0.36;
+      butterfly.position.y -= Math.sin(flapPhase - 0.4) * 0.012;
+
+      const yaw = Math.atan2(velocity.x, Math.max(0.65, velocity.z + 1.4));
+      const pitch = 0.24 - velocity.y * 0.2 + flap * 0.045;
+      const roll = -velocity.x * 0.32;
 
       butterfly.rotation.y += (yaw - butterfly.rotation.y) * 0.07;
       butterfly.rotation.x += (pitch - butterfly.rotation.x) * 0.07;
       butterfly.rotation.z += (roll - butterfly.rotation.z) * 0.07;
 
-      abdomenGroup.rotation.x = Math.sin(flapPhase - 0.75) * 0.085 - 0.03;
+      abdomenGroup.rotation.x = Math.sin(flapPhase - 0.65) * 0.07 - 0.03;
 
       const dAttr = dustGeo.attributes.position;
       for (let i = 0; i < DUST_COUNT; i++) {
-        let y = dAttr.getY(i) + 0.0025 + Math.sin(t * 0.7 + dustPhase[i]) * 0.0015;
-        let x = dAttr.getX(i) + Math.cos(t * 0.5 + dustPhase[i]) * 0.0015;
-        if (y > 4.0) y = -4.0;
-        dAttr.setXY(i, x, y);
+        let y = dAttr.getY(i) + 0.002 + Math.sin(t + dustPhase[i]) * 0.001;
+        if (y > 4) y = -4;
+        dAttr.setY(i, y);
       }
       dAttr.needsUpdate = true;
 
